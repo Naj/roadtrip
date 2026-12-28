@@ -1,0 +1,56 @@
+# =====================================================================
+#  ROADTRIP — garder Supabase éveillé
+#  Deux fois par jour, envoie un « signe de vie » à la base pour que le projet
+#  gratuit ne soit jamais mis en pause (7 jours sans activité = pause).
+#  Rien à régler : l'adresse et la clé sont lues dans config.js.
+# =====================================================================
+name: Garder Supabase éveillé
+
+on:
+  schedule:
+    - cron: '17 5,17 * * *'   # 5 h 17 et 17 h 17 UTC, tous les jours
+  workflow_dispatch:           # bouton « Run workflow » pour tester à la main
+
+permissions:
+  contents: read
+  actions: write               # pour que GitHub ne coupe pas cette tâche après 60 jours
+
+jobs:
+  signe-de-vie:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Lire config.js
+        uses: actions/checkout@v4
+
+      - name: Envoyer le signe de vie à Supabase
+        run: |
+          URL=$(grep -oP 'SUPABASE_URL:\s*"\K[^"]+' config.js)
+          KEY=$(grep -oP 'SUPABASE_ANON_KEY:\s*"\K[^"]+' config.js)
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then
+            echo "::error::SUPABASE_URL ou SUPABASE_ANON_KEY est vide dans config.js"; exit 1
+          fi
+          for essai in 1 2 3; do
+            code=$(curl -s -o reponse.txt -w '%{http_code}' -X POST "$URL/rest/v1/rpc/keepalive" \
+              -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '{}')
+            echo "Essai $essai : HTTP $code $(cat reponse.txt)"
+            [ "$code" = "200" ] && exit 0
+            sleep 30
+          done
+          if [ "$code" = "404" ]; then
+            echo "::error::La fonction keepalive manque : exécute supabase/keepalive.sql dans le SQL Editor."
+          else
+            echo "::error::Supabase ne répond pas. Le projet est peut-être en pause : clique sur Resume project dans Supabase."
+          fi
+          exit 1
+
+      - name: Empêcher GitHub de désactiver cette tâche
+        # GitHub coupe les tâches planifiées d'un dépôt sans activité depuis 60 jours.
+        # Réactiver la tâche le 1er et le 15 du mois remet ce compteur à zéro.
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jour=$(date -u +%d); heure=$(date -u +%H)
+          if { [ "$jour" = "01" ] || [ "$jour" = "15" ]; } && [ "$heure" -lt 12 ]; then
+            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/keepalive.yml/enable" && echo "Tâche réactivée pour 60 jours de plus."
+          fi
