@@ -1191,6 +1191,11 @@
       add('Base de données', 'Script schema.sql', 'ok', 'Tables, règles d\'accès et codes en place.');
       add('Base de données', 'Stockage des photos', st.bucket ? 'ok' : 'ko', st.bucket ? 'Le dossier « photos » existe.' : 'Le dossier « photos » manque : relance schema.sql.');
       add('Base de données', 'Mise à jour en direct', st.realtime ? 'ok' : 'warn', st.realtime ? 'Les nouveaux messages s\'affichent sans recharger.' : 'Relance schema.sql pour activer le temps réel.');
+      const k = st.events?.keepalive;
+      const kAge = k?.at ? (nowMs() - new Date(k.at)) / 3600e3 : null;
+      if (!k) add('Base de données', 'Anti-mise en pause', 'warn', 'Aucun signe de vie reçu : sans lui, Supabase met le projet en pause après 7 jours calmes. Mets en place la tâche GitHub (étape 7 du guide).');
+      else if (kAge > 36) add('Base de données', 'Anti-mise en pause', 'ko', `Dernier signe de vie ${ago(k.at)} : la tâche GitHub ne tourne plus. Ouvre l'onglet Actions du dépôt et relance « Garder Supabase éveillé ».`);
+      else add('Base de données', 'Anti-mise en pause', 'ok', `Dernier signe de vie ${ago(k.at)} : le projet ne sera pas mis en pause.`);
     }
 
     // Notifications

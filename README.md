@@ -74,6 +74,10 @@ Tout se fait depuis le navigateur, sans rien installer :
 
 Le guide détaillé pas à pas et la checklist avant le départ sont dans le document partagé « ROADTRIP – Guide de mise en route ».
 
+## Éviter la mise en pause de Supabase (gratuit)
+
+Un projet Supabase gratuit est mis en pause après 7 jours avec trop peu d'activité. La tâche GitHub `.github/workflows/keepalive.yml` envoie deux fois par jour un signe de vie à la base (fonction `keepalive`, créée par `schema.sql` ou `supabase/keepalive.sql`). Elle lit l'adresse et la clé dans `config.js` : rien à régler. L'écran Administration indique l'heure du dernier signe de vie.
+
 ## Limites à connaître
 
 - L'appli **ne remplace pas les secours locaux** : le SOS prévient le groupe, il n'appelle personne.
